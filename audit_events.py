@@ -78,15 +78,30 @@ def summarize(rows):
     return sessions
 
 
+class _DuplicateKeyError(ValueError):
+    pass
+
+
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicateKeyError("Duplicate JSON key")
+        result[key] = value
+    return result
+
+
 def read_events(path):
     with Path(path).open(encoding="utf-8-sig") as stream:
         for number, line in enumerate(stream, 1):
             if not line.strip():
                 continue
             try:
-                row = json.loads(line)
+                row = json.loads(line, object_pairs_hook=_unique_json_object)
             except json.JSONDecodeError as exc:
                 raise ValueError(f"Invalid JSON on line {number}") from exc
+            except _DuplicateKeyError as exc:
+                raise ValueError(f"Duplicate JSON key on line {number}") from exc
             if not isinstance(row, dict):
                 raise ValueError(f"Expected a JSON object on line {number}")
             yield row
