@@ -11,6 +11,16 @@ from collections import Counter
 from pathlib import Path
 
 
+def _quantity(row, field):
+    value = row.get(field, 0)
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or value < 0
+            or (isinstance(value, float)
+                and (not math.isfinite(value) or not value.is_integer()))):
+        raise ValueError(f"{field} must be a finite nonnegative integer quantity")
+    return int(value)
+
+
 def summarize(rows):
     sessions = []
     current = None
@@ -47,13 +57,7 @@ def summarize(rows):
         elif event == "recovery_rearmed":
             current["rearmed"] += 1
         elif event in ("child", "pending_order_resolved"):
-            filled = row.get("filled", 0)
-            if (isinstance(filled, bool) or not isinstance(filled, (int, float))
-                    or filled < 0
-                    or (isinstance(filled, float)
-                        and (not math.isfinite(filled) or not filled.is_integer()))):
-                raise ValueError("filled must be a finite nonnegative integer quantity")
-            filled = int(filled)
+            filled = _quantity(row, "filled")
             order_id = row.get("order_id")
             if order_id is None:
                 # Legacy child records have no identity for deduplication.
@@ -68,8 +72,8 @@ def summarize(rows):
                 confirmed_fills[key] = max(previous, filled)
             if event == "child":
                 current["children"] += 1
-                current["zero_fill_children"] += row.get("filled", 0) == 0
-                current["tiny_children"] += 0 < row.get("requested", 0) <= 100
+                current["zero_fill_children"] += filled == 0
+                current["tiny_children"] += 0 < _quantity(row, "requested") <= 100
         elif event == "case_inactive":
             current["last_flat_check"] = row.get("last_active_flat_check")
     for session in sessions:
