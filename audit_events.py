@@ -73,7 +73,10 @@ def summarize(rows):
         elif event == "case_inactive":
             current["last_flat_check"] = row.get("last_active_flat_check")
     for session in sessions:
-        session["decision_tenders"] = sorted(session["decision_tenders"])
+        # Keep numeric and text IDs distinct, even when both render as "2".
+        session["decision_tenders"] = sorted(
+            session["decision_tenders"], key=lambda value: (isinstance(value, str), value)
+        )
         session["recovery_reasons"] = dict(session["recovery_reasons"])
     return sessions
 
