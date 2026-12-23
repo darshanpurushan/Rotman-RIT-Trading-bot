@@ -62,7 +62,13 @@ def summarize(rows):
             else:
                 # Recovery can be the only fill evidence, or precede a
                 # normal child record for the same confirmed total.
+                # Match the router's integer IDs without truncating fractional
+                # values or converting opaque legacy identifiers.
+                if isinstance(order_id, float) and order_id.is_integer():
+                    order_id = int(order_id)
                 key = str(order_id)
+                if key.isascii() and key.isdecimal():
+                    key = key.lstrip("0") or "0"
                 previous = confirmed_fills.get(key, 0)
                 current["confirmed_child_volume"] += max(0, filled - previous)
                 confirmed_fills[key] = max(previous, filled)
