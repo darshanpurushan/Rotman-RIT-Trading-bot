@@ -78,15 +78,46 @@ def summarize(rows):
     return sessions
 
 
+class _DuplicateKeyError(ValueError):
+    pass
+
+
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicateKeyError("Duplicate JSON key")
+        result[key] = value
+    return result
+
+
+class _NonfiniteNumberError(ValueError):
+    pass
+
+
+def _finite_float(token):
+    value = float(token)
+    if not math.isfinite(value):
+        raise _NonfiniteNumberError(token)
+    return value
+
+
 def read_events(path):
     with Path(path).open(encoding="utf-8-sig") as stream:
         for number, line in enumerate(stream, 1):
             if not line.strip():
                 continue
             try:
-                row = json.loads(line)
+                row = json.loads(
+                    line, object_pairs_hook=_unique_json_object,
+                    parse_constant=_finite_float, parse_float=_finite_float,
+                )
+            except _NonfiniteNumberError as exc:
+                raise ValueError(f"Nonfinite JSON number on line {number}") from exc
             except json.JSONDecodeError as exc:
                 raise ValueError(f"Invalid JSON on line {number}") from exc
+            except _DuplicateKeyError as exc:
+                raise ValueError(f"Duplicate JSON key on line {number}") from exc
             if not isinstance(row, dict):
                 raise ValueError(f"Expected a JSON object on line {number}")
             yield row
