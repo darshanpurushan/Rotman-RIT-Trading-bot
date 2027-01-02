@@ -10,3 +10,12 @@ class DecisionTenderTests(unittest.TestCase):
                     for key in ("B", 10, "2", 2, "A", 10, "B"))
         session, = summarize(rows)
         self.assertEqual(session["decision_tenders"], [2, 10, "2", "A", "B"])
+
+    def test_invalid_ids_cannot_alias_real_decisions_or_break_sorting(self):
+        for invalid in (True, False, None, [], {}, float("nan"), float("inf")):
+            with self.subTest(invalid=invalid):
+                rows = [{"event": "start"},
+                        {"event": "decision", "tender": {"tender_id": 1}},
+                        {"event": "decision", "tender": {"tender_id": invalid}}]
+                with self.assertRaisesRegex(ValueError, "tender_id"):
+                    summarize(rows)
