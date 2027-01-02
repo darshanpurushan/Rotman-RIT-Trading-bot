@@ -39,7 +39,13 @@ def summarize(rows):
         if event == "case_started":
             current["start_tick"] = row.get("tick")
         elif event == "decision":
-            current["decision_tenders"].add(row["tender"]["tender_id"])
+            tender_id = row["tender"]["tender_id"]
+            # JSON booleans compare equal to integer IDs 0 and 1 in a set.
+            if (isinstance(tender_id, bool)
+                    or not isinstance(tender_id, (str, int, float))
+                    or (isinstance(tender_id, float) and not math.isfinite(tender_id))):
+                raise ValueError("Decision tender_id must be text or a finite number")
+            current["decision_tenders"].add(tender_id)
         elif event == "tender_accepted":
             current["automatic_acceptances"].append(row.get("tender_id"))
         elif event == "recovery":
@@ -73,7 +79,10 @@ def summarize(rows):
         elif event == "case_inactive":
             current["last_flat_check"] = row.get("last_active_flat_check")
     for session in sessions:
-        session["decision_tenders"] = sorted(session["decision_tenders"])
+        # Keep numeric and text IDs distinct, even when both render as "2".
+        session["decision_tenders"] = sorted(
+            session["decision_tenders"], key=lambda value: (isinstance(value, str), value)
+        )
         session["recovery_reasons"] = dict(session["recovery_reasons"])
     return sessions
 
